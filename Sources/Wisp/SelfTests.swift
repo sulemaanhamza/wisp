@@ -1308,6 +1308,67 @@ enum SelfTests {
         }
         func due(_ reading: Reminders.Reading?) -> Date? { if case .at(let d)? = reading { return d } else { return nil } }
 
+        // Russian deliberately has an exact, small grammar, independent
+        // of the Mac's language or NSDataDetector's real clock.
+        let russianRelative = "Напомни мне через 10 минут проверить почту"
+        let russianTomorrow = "Напомни мне завтра в 15:00 позвонить"
+        check("Russian reminder: markers, case, and exact prefix",
+              Reminders.body(ofLine: "- [ ] НАПОМНИ МНЕ: через 10 минут проверить почту") == "через 10 минут проверить почту"
+                && Reminders.isReminder("2. " + russianTomorrow)
+                && !Reminders.isReminder("- [x] " + russianRelative)
+                && !Reminders.isReminder("Я просил напомни мне завтра")
+                && !Reminders.isReminder("Напомни мнешь завтра"))
+        let russianMarked = ("  - [ ] " + russianRelative) as NSString
+        check("Russian reminder: both fast paths find the prefix",
+              Reminders.mightBeReminder(russianMarked, NSRange(location: 0, length: russianMarked.length))
+                && Reminders.containsReminderPrefix(russianMarked, in: NSRange(location: 0, length: russianMarked.length)))
+        check("Russian reminder: elapsed minutes and hours",
+              due(readAt(russianRelative)) == thursday.addingTimeInterval(600)
+                && due(readAt("Напомни мне через 2 часа")) == thursday.addingTimeInterval(7200)
+                && due(readAt("Напомни мне через 1 минуту")) == thursday.addingTimeInterval(60))
+        check("Russian reminder: named day and exact 24-hour clock",
+              clock(due(readAt(russianTomorrow))) == "10/9 15:00"
+                && clock(due(readAt("Напомни мне сегодня в 17:05"))) == "10/8 17:05"
+                && clock(due(readAt("Напомни мне послезавтра в 0:05"))) == "10/10 0:05"
+                && readAt("Напомни мне сегодня в 9:00") == .past)
+        let yearEnd = karachi.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 23, minute: 55))!
+        let yearStart = karachi.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 0, minute: 5))!
+        check("Russian reminder: both forms cross the year boundary",
+              due(readAt("Напомни мне через 10 минут", yearEnd)) == yearStart
+                && due(readAt("Напомни мне завтра в 00:05", yearEnd)) == yearStart)
+        for line in [
+            "Напомни мне завтра", "Напомни мне 15:00", "Напомни мне в 15:00",
+            "Напомни мне завтра в 24:00", "Напомни мне завтра в 15:60",
+            "Напомни мне завтра в 15:00:30", "Напомни мне завтра в 15:001",
+            "Напомни мне через 0 минут", "Напомни мне через -2 часа", "Напомни мне через 2.5 часа",
+            "Напомни мне через 99999999999999999999999999999999999 часов",
+            "Напомни мне через 10 минут 30 секунд", "Напомни мне через 10 минут или 20 минут",
+            "Напомни мне через 10 минут каждый день", "Напомни мне завтра в 15:00 или в 16:00",
+            "Напомни мне через 10 минут, а лучше через 20 минут",
+            "Напомни мне завтра в 15:00 позвонить или в 16:00",
+            "Напомни мне через 10 минут проверять почту каждый день",
+            "Напомни мне завтра в 15:00 вечера", "Напомни мне через 10-20 минут",
+            "Напомни мне проверить почту через 10 минут", "Напомни мне tomorrow at 3pm",
+        ] {
+            check("Russian reminder: rejects unsupported or ambiguous time: " + line, readAt(line) == .noTime)
+        }
+        check("Russian reminder: task text never changes the opening time",
+              clock(due(readAt("Напомни мне завтра в 15:00 обсудить встречу сегодня в 19:00"))) == "10/9 15:00")
+        let russianSpaced = Reminders.read("Напомни мне через  10   минут проверить почту", now: thursday, calendar: karachi)
+        check("Russian reminder: normalised phrase and notification text",
+              russianSpaced?.phrase == "через 10 минут"
+                && Reminders.task(ofLine: russianRelative, phrase: "через 10 минут") == "Проверить почту"
+                && Reminders.task(ofLine: russianTomorrow, phrase: "завтра в 15:00") == "Позвонить")
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = TimeZone(identifier: "America/New_York")!
+        let beforeSpring = newYork.date(from: DateComponents(year: 2026, month: 3, day: 7, hour: 12))!
+        let beforeAutumn = newYork.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 12))!
+        let afterSpring = newYork.date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 3, minute: 30))!
+        check("Russian reminder: DST gap and fold are rejected instead of guessed",
+              Reminders.read("Напомни мне завтра в 02:30", now: beforeSpring, calendar: newYork)?.reading == .noTime
+                && Reminders.read("Напомни мне завтра в 01:30", now: beforeAutumn, calendar: newYork)?.reading == .noTime
+                && due(Reminders.read("Напомни мне завтра в 03:30", now: beforeSpring, calendar: newYork)?.reading) == afterSpring)
+
         check("time: in 10 minutes", due(readAt("Remind me in 10 minutes to check this")) == thursday.addingTimeInterval(600))
         check("time: in 2 hours", due(readAt("Remind me in 2 hours")) == thursday.addingTimeInterval(7200))
         check("time: in half an hour", due(readAt("Remind me in half an hour to stretch")) == thursday.addingTimeInterval(1800))
@@ -2002,6 +2063,39 @@ enum SelfTests {
         remCoordinator.commitDraftReminders(in: remView, includingCaretLine: true)
         check("editor: Return after a line from another Mac doesn't set it here",
               typingStore.reminders.count == 2 && typingStore.label(forLine: synced) == .notOnThisMac)
+
+        // Russian uses the same real editor draft and finished-line
+        // path, not a second store or a notification on file load.
+        let russianScheduler = FakeReminderScheduler()
+        let russianStore = ReminderStore(fileURL: storeFolder.appendingPathComponent("ru.json"), scheduler: russianScheduler)
+        let russianView = CaretTextView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+        let russianCoordinator = MinimalTextEditor.Coordinator(text: Binding(get: { russianView.string }, set: { _ in }))
+        russianCoordinator.reminderStore = russianStore
+        russianCoordinator.textView = russianView
+        russianView.delegate = russianCoordinator
+        russianView.textStorage?.delegate = russianCoordinator
+        russianStore.loaded(russianTomorrow)
+        russianCoordinator.adopt(russianTomorrow, in: russianView)
+        russianView.setSelectedRange(NSRange(location: (russianTomorrow as NSString).length, length: 0))
+        russianView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        russianCoordinator.finishEditing()
+        check("Russian editor: a synced line stays unset after Return",
+              russianStore.reminders.isEmpty && russianScheduler.scheduled.isEmpty
+                && russianStore.label(forLine: russianTomorrow) == .notOnThisMac)
+        russianCoordinator.adopt("", in: russianView)
+        russianView.setSelectedRange(NSRange(location: 0, length: 0))
+        for ch in russianRelative { russianView.insertText(String(ch), replacementRange: russianView.selectedRange()) }
+        check("Russian editor: nothing is set mid-line", russianStore.reminders.isEmpty)
+        russianView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        check("Russian editor: a finished line schedules through the existing store once",
+              russianStore.reminders.count == 1 && russianStore.reminders.first?.line == russianRelative
+                && russianScheduler.scheduled.count == 1)
+        for ch in "Напомни мне через 10 минут или 20 минут" {
+            russianView.insertText(String(ch), replacementRange: russianView.selectedRange())
+        }
+        russianView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        check("Russian editor: ambiguous time sets nothing and asks nothing",
+              russianStore.reminders.count == 1 && russianScheduler.scheduled.count == 1 && russianScheduler.requests == 0)
 
         // Filing the note or quitting finishes the line being written.
         remCoordinator.observeReminders(in: remView)
