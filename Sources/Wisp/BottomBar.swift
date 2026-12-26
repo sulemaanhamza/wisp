@@ -40,7 +40,7 @@ struct BottomBar: View {
             } else if saveFailed {
                 Text("couldn't save")
                     .foregroundStyle(.orange)
-                    .help("Wisp can't write to its storage folder. Your text is still here — pick another folder from the menu bar icon.")
+                    .help("Wisp couldn't save safely. Your text is still here. Check the storage folder and History; if a local recovery copy could be written, look for FailedSave files in Wisp's Application Support folder.")
             }
             Spacer()
             updateIndicator
