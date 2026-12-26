@@ -34,6 +34,47 @@ enum SelfTests {
             }
         }
 
+        // MARK: - Localization
+
+        check("localization: Russian selected for regional preference",
+              L10n.language(for: ["ru-RU", "en"]) == "ru")
+        check("localization: unsupported language falls back to English",
+              L10n.language(for: ["fr-FR", "en"]) == "en")
+        check("localization: English unchanged",
+              L10n.text("Open Wisp", language: "en") == "Open Wisp")
+        check("localization: Russian menu label",
+              L10n.text("Open Wisp", language: "ru") == "Открыть Wisp")
+        check("localization: English keyboard help unchanged",
+              L10n.text("Text size (⌘- / ⌘=)", language: "en") == "Text size (⌘- / ⌘=)")
+        check("localization: interpolation retains arbitrary heading",
+              L10n.text("Jump to “%@”", "Section 100%", language: "ru") == "Перейти к «Section 100%»")
+        check("localization: reminder date format",
+              L10n.text("sent %@", "9:00 AM", language: "en") == "sent 9:00 AM"
+                && L10n.text("sent %@", "9:00", language: "ru") == "отправлено 9:00")
+        check("localization: unknown keys pass through unchanged",
+              L10n.text("20% of 150 =", language: "ru") == "20% of 150 =")
+        check("localization: English reminder command is unchanged",
+              L10n.text("Remind me in 10 minutes …", language: "ru") == "Remind me in 10 minutes …")
+        check("localization: help menu labels match actions",
+              L10n.text("Font", language: "ru") == "Шрифт"
+                && L10n.text("Reveal in Finder", language: "ru") == "Показать в Finder")
+        check("localization: Russian Space hotkey name",
+              HotKey.default.displayName(language: "ru") == "⌥Пробел")
+        check("localization: Russian hotkey names and unknown-key fallback",
+              HotKey.default.displayName(language: "ru") == "⌥Пробел"
+                && HotKey(keyCode: 9999, modifiers: UInt32(cmdKey)).displayName(language: "ru") == "⌘Клавиша 9999")
+        let largestUnmappedKey = HotKey(keyCode: UInt32.max, modifiers: UInt32(cmdKey))
+        check("localization: unknown key codes retain ungrouped decimal identifiers",
+              largestUnmappedKey.displayName(language: "en") == "⌘Key4294967295"
+                && largestUnmappedKey.displayName(language: "ru") == "⌘Клавиша 4294967295")
+        check("localization: singular and plural in English",
+              L10n.words(1, language: "en") == "1 word" && L10n.words(2, language: "en") == "2 words")
+        let russianCounts = [(0, "0 слов"), (1, "1 слово"), (2, "2 слова"), (4, "4 слова"),
+                             (5, "5 слов"), (11, "11 слов"), (14, "14 слов"), (21, "21 слово"),
+                             (22, "22 слова"), (25, "25 слов"), (111, "111 слов")]
+        check("localization: Russian word count across plural boundaries",
+              russianCounts.allSatisfy { L10n.words($0.0, language: "ru") == $0.1 })
+
         // MARK: - SmartEditing: horizontal rule trigger
 
         check("HR trigger '---'", SmartEditing.isHorizontalRuleTrigger("---"))
@@ -156,7 +197,7 @@ enum SelfTests {
         check("HotKey.default modifiers = option",
               HotKey.default.modifiers == UInt32(optionKey))
         check("HotKey.default display = '⌥Space'",
-              HotKey.default.displayString == "⌥Space")
+              HotKey.default.displayName(language: "en") == "⌥Space")
 
         let cmdShiftP = HotKey(
             keyCode: UInt32(kVK_ANSI_P),
@@ -172,7 +213,7 @@ enum SelfTests {
 
         let unknown = HotKey(keyCode: 9999, modifiers: UInt32(cmdKey))
         check("unknown keyCode falls back",
-              unknown.displayString == "⌘Key9999")
+              unknown.displayName(language: "en") == "⌘Key9999")
 
         check("carbonModifiers cmd",
               HotKey.carbonModifiers(from: [.command]) == UInt32(cmdKey))
@@ -1567,9 +1608,20 @@ enum SelfTests {
         check("label: another year shows the year", shown(on(1, 5, 9, 0, year: 2027)) == "Jan 5, 2027 9:00 AM")
         check("label: a 24-hour Mac gets a 24-hour clock",
               Reminders.describe(on(10, 8, 14, 42), now: on(10, 8, 11, 16), calendar: gmt, locale: Locale(identifier: "en_GB")) == "14:42")
+        let dueDate = on(10, 8, 14, 42)
+        let sentDate = on(10, 8, 9, 0)
+        let labelNow = on(10, 8, 11, 16)
+        let dueLabel = Reminders.Label.due(dueDate).text(now: labelNow, calendar: gmt, locale: us)
+        let sentLabel = Reminders.Label.sent(sentDate).text(now: labelNow, calendar: gmt, locale: us)
+        let sentTime = Reminders.describe(sentDate, now: labelNow, calendar: gmt, locale: us)
+        // As with shown(), ICU may separate the time and AM/PM with U+202F.
+        // Verify the exact formatted time is retained, and compare the whole
+        // label with a normalized expectation as well.
         check("label: due and sent read differently",
-              Reminders.Label.due(on(10, 8, 14, 42)).text(now: on(10, 8, 11, 16), calendar: gmt, locale: us).hasPrefix("\u{2192} ")
-                && Reminders.Label.sent(on(10, 8, 9, 0)).text(now: on(10, 8, 11, 16), calendar: gmt, locale: us).hasPrefix("sent "))
+              dueLabel.hasPrefix("\u{2192} ")
+                && dueLabel.replacingOccurrences(of: "\u{202F}", with: " ") == "→ 2:42 PM"
+                && sentLabel == L10n.text("sent %@", sentTime)
+                && sentLabel.replacingOccurrences(of: "\u{202F}", with: " ") == L10n.text("sent %@", "9:00 AM"))
 
         // MARK: - Reminders: the store
 

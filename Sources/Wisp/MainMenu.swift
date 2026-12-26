@@ -8,7 +8,7 @@ enum MainMenuBuilder {
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu()
         let archiveItem = NSMenuItem(
-            title: "Archive to Inbox",
+            title: L10n.text("Archive to Inbox"),
             action: #selector(AppDelegate.archiveToInbox(_:)),
             keyEquivalent: "\r"
         )
@@ -17,7 +17,7 @@ enum MainMenuBuilder {
         appMenu.addItem(archiveItem)
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(
-            withTitle: "Quit Wisp",
+            withTitle: L10n.text("Quit Wisp"),
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
@@ -25,14 +25,14 @@ enum MainMenuBuilder {
         mainMenu.addItem(appMenuItem)
 
         let editMenuItem = NSMenuItem()
-        let editMenu = NSMenu(title: "Edit")
+        let editMenu = NSMenu(title: L10n.text("Edit"))
         editMenu.addItem(
-            withTitle: "Undo",
+            withTitle: L10n.text("Undo"),
             action: NSSelectorFromString("undo:"),
             keyEquivalent: "z"
         )
         let redoItem = NSMenuItem(
-            title: "Redo",
+            title: L10n.text("Redo"),
             action: NSSelectorFromString("redo:"),
             keyEquivalent: "z"
         )
@@ -40,29 +40,29 @@ enum MainMenuBuilder {
         editMenu.addItem(redoItem)
         editMenu.addItem(NSMenuItem.separator())
         editMenu.addItem(
-            withTitle: "Cut",
+            withTitle: L10n.text("Cut"),
             action: #selector(NSText.cut(_:)),
             keyEquivalent: "x"
         )
         editMenu.addItem(
-            withTitle: "Copy",
+            withTitle: L10n.text("Copy"),
             action: #selector(NSText.copy(_:)),
             keyEquivalent: "c"
         )
         editMenu.addItem(
-            withTitle: "Paste",
+            withTitle: L10n.text("Paste"),
             action: #selector(NSText.paste(_:)),
             keyEquivalent: "v"
         )
         editMenu.addItem(NSMenuItem.separator())
         editMenu.addItem(
-            withTitle: "Select All",
+            withTitle: L10n.text("Select All"),
             action: #selector(NSText.selectAll(_:)),
             keyEquivalent: "a"
         )
         editMenu.addItem(NSMenuItem.separator())
         let findItem = NSMenuItem(
-            title: "Find",
+            title: L10n.text("Find"),
             action: #selector(AppDelegate.showFind(_:)),
             keyEquivalent: "f"
         )
@@ -72,16 +72,16 @@ enum MainMenuBuilder {
         mainMenu.addItem(editMenuItem)
 
         let formatMenuItem = NSMenuItem()
-        let formatMenu = NSMenu(title: "Format")
+        let formatMenu = NSMenu(title: L10n.text("Format"))
         let boldItem = NSMenuItem(
-            title: "Bold",
+            title: L10n.text("Bold"),
             action: #selector(AppDelegate.toggleBold(_:)),
             keyEquivalent: "b"
         )
         boldItem.target = target
         formatMenu.addItem(boldItem)
         let italicItem = NSMenuItem(
-            title: "Italic",
+            title: L10n.text("Italic"),
             action: #selector(AppDelegate.toggleItalic(_:)),
             keyEquivalent: "i"
         )
@@ -89,14 +89,14 @@ enum MainMenuBuilder {
         formatMenu.addItem(italicItem)
         formatMenu.addItem(NSMenuItem.separator())
         let taskItem = NSMenuItem(
-            title: "Toggle Task",
+            title: L10n.text("Toggle Task"),
             action: #selector(AppDelegate.toggleTask(_:)),
             keyEquivalent: "l"
         )
         taskItem.target = target
         formatMenu.addItem(taskItem)
         let dateItem = NSMenuItem(
-            title: "Insert Today's Date",
+            title: L10n.text("Insert Today's Date"),
             action: #selector(AppDelegate.insertDate(_:)),
             keyEquivalent: "d"
         )
@@ -107,30 +107,30 @@ enum MainMenuBuilder {
         mainMenu.addItem(formatMenuItem)
 
         let viewMenuItem = NSMenuItem()
-        let viewMenu = NSMenu(title: "View")
+        let viewMenu = NSMenu(title: L10n.text("View"))
         let smallItem = NSMenuItem(
-            title: "Small Text",
+            title: L10n.text("Small Text"),
             action: #selector(AppDelegate.setSmallFont(_:)),
             keyEquivalent: "1"
         )
         smallItem.target = target
         viewMenu.addItem(smallItem)
         let mediumItem = NSMenuItem(
-            title: "Default Text Size",
+            title: L10n.text("Default Text Size"),
             action: #selector(AppDelegate.setMediumFont(_:)),
             keyEquivalent: "2"
         )
         mediumItem.target = target
         viewMenu.addItem(mediumItem)
         let largeItem = NSMenuItem(
-            title: "Large Text",
+            title: L10n.text("Large Text"),
             action: #selector(AppDelegate.setLargeFont(_:)),
             keyEquivalent: "3"
         )
         largeItem.target = target
         viewMenu.addItem(largeItem)
         let extraLargeItem = NSMenuItem(
-            title: "Largest Text",
+            title: L10n.text("Largest Text"),
             action: #selector(AppDelegate.setExtraLargeFont(_:)),
             keyEquivalent: "4"
         )
@@ -138,10 +138,10 @@ enum MainMenuBuilder {
         viewMenu.addItem(extraLargeItem)
         viewMenu.addItem(NSMenuItem.separator())
         for (title, action, key) in [
-            ("Bigger", #selector(AppDelegate.makeTextLarger(_:)), "="),
-            ("Bigger", #selector(AppDelegate.makeTextLarger(_:)), "+"),
-            ("Smaller", #selector(AppDelegate.makeTextSmaller(_:)), "-"),
-            ("Actual Size", #selector(AppDelegate.resetTextSize(_:)), "0"),
+            (L10n.text("Bigger"), #selector(AppDelegate.makeTextLarger(_:)), "="),
+            (L10n.text("Bigger"), #selector(AppDelegate.makeTextLarger(_:)), "+"),
+            (L10n.text("Smaller"), #selector(AppDelegate.makeTextSmaller(_:)), "-"),
+            (L10n.text("Actual Size"), #selector(AppDelegate.resetTextSize(_:)), "0"),
         ] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
             item.target = target
@@ -149,7 +149,7 @@ enum MainMenuBuilder {
         }
         viewMenu.addItem(NSMenuItem.separator())
         let centerItem = NSMenuItem(
-            title: "Center on Screen",
+            title: L10n.text("Center on Screen"),
             action: #selector(AppDelegate.recenterPanel(_:)),
             keyEquivalent: "c"
         )
@@ -157,7 +157,7 @@ enum MainMenuBuilder {
         centerItem.target = target
         viewMenu.addItem(centerItem)
         let helpItem = NSMenuItem(
-            title: "Shortcuts",
+            title: L10n.text("Shortcuts"),
             action: #selector(AppDelegate.toggleShortcuts(_:)),
             keyEquivalent: "/"
         )

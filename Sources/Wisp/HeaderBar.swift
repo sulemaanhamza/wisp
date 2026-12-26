@@ -18,7 +18,7 @@ struct HeaderBar: View {
                                 .foregroundStyle(.quaternary)
                                 .padding(.horizontal, 10)
                         }
-                        QuietButton(action: { onJump(heading) }, help: "Jump to “\(heading.name)”") {
+                        QuietButton(action: { onJump(heading) }, help: L10n.text("Jump to “%@”", heading.name)) {
                             Text(heading.name)
                                 .lineLimit(1)
                         }

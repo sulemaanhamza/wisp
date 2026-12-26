@@ -144,11 +144,11 @@ final class EditorModel: ObservableObject {
     weak var editor: NoteEditor?
 
     private static let placeholders = [
-        "What's on your mind?",
-        "Type your first thought…",
-        "Write it down before it's gone.",
-        "Capture it before you forget.",
-        "Anything to remember?",
+        L10n.text("What's on your mind?"),
+        L10n.text("Type your first thought…"),
+        L10n.text("Write it down before it's gone."),
+        L10n.text("Capture it before you forget."),
+        L10n.text("Anything to remember?"),
     ]
     @Published var fontSize: FontSize = .medium {
         didSet {
@@ -582,7 +582,7 @@ final class EditorModel: ObservableObject {
         text = ""
         saveNow()
         requestFocus()
-        showNotice("Filed to Inbox")
+        showNotice(L10n.text("Filed to Inbox"))
         return true
     }
 
@@ -646,7 +646,7 @@ final class EditorModel: ObservableObject {
         guard let reminder = ReminderStore.shared.reminder(id: id) else { return }
         guard let range = ReminderStore.shared.locate(reminder, in: text) else {
             // Wisp opened and nothing moved: say where the line went.
-            if reminder.archived { showNotice("That note is in the Inbox") }
+            if reminder.archived { showNotice(L10n.text("That note is in the Inbox")) }
             return
         }
         reminderFlashRange = range
@@ -821,12 +821,12 @@ final class EditorModel: ObservableObject {
             // Written in another encoding, or cut short mid-character:
             // kept as it is, byte for byte.
             Snapshots.recordFile(at: url)
-            showNotice("Other changes kept in History")
+            showNotice(L10n.text("Other changes kept in History"))
             return
         }
         guard theirs != lastSavedText, theirs != newText else { return }
         Snapshots.recordCheckpoint(text: theirs)
-        showNotice("Other changes kept in History")
+        showNotice(L10n.text("Other changes kept in History"))
     }
 
     private func scheduleSave() {

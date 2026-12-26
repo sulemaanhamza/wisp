@@ -845,14 +845,14 @@ enum Reminders {
             switch self {
             case .due(let date): return "\u{2192} " + Reminders.describe(date, now: now, calendar: calendar, locale: locale)
             case .set(let date): return Reminders.describe(date, now: now, calendar: calendar, locale: locale)
-            case .sent(let date): return "sent " + Reminders.describe(date, now: now, calendar: calendar, locale: locale)
-            case .past: return "time has passed"
-            case .noTime: return "no time found"
-            case .notificationsOff: return "notifications are off"
-            case .needsPermission: return "allow notifications to get this"
-            case .notSent: return "not sent"
-            case .outsideApplications: return "move Wisp to Applications to get reminders"
-            case .notOnThisMac: return "not set on this Mac"
+            case .sent(let date): return L10n.text("sent %@", Reminders.describe(date, now: now, calendar: calendar, locale: locale))
+            case .past: return L10n.text("time has passed")
+            case .noTime: return L10n.text("no time found")
+            case .notificationsOff: return L10n.text("notifications are off")
+            case .needsPermission: return L10n.text("allow notifications to get this")
+            case .notSent: return L10n.text("not sent")
+            case .outsideApplications: return L10n.text("move Wisp to Applications to get reminders")
+            case .notOnThisMac: return L10n.text("not set on this Mac")
             }
         }
 
@@ -863,14 +863,14 @@ enum Reminders {
             switch self {
             case .due(let date): return "\u{2192} " + Reminders.clock(date, calendar: calendar, locale: locale)
             case .set(let date): return Reminders.clock(date, calendar: calendar, locale: locale)
-            case .sent: return "sent"
-            case .past: return "passed"
-            case .noTime: return "no time"
-            case .notificationsOff: return "notifications off"
-            case .needsPermission: return "needs permission"
-            case .notSent: return "not sent"
-            case .outsideApplications: return "move to Applications"
-            case .notOnThisMac: return "not set here"
+            case .sent: return L10n.text("sent")
+            case .past: return L10n.text("passed")
+            case .noTime: return L10n.text("no time")
+            case .notificationsOff: return L10n.text("notifications off")
+            case .needsPermission: return L10n.text("needs permission")
+            case .notSent: return L10n.text("not sent")
+            case .outsideApplications: return L10n.text("move to Applications")
+            case .notOnThisMac: return L10n.text("not set here")
             }
         }
 

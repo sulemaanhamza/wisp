@@ -98,7 +98,7 @@ final class MenuBarController: NSObject {
         let hotKey = actions.currentHotKey()
         let equivalent = hotKey.menuKeyEquivalent
         let open = item(
-            equivalent == nil ? "Open Wisp  (\(hotKey.displayString))" : "Open Wisp",
+            equivalent == nil ? L10n.text("Open Wisp  (%@)", hotKey.displayString) : L10n.text("Open Wisp"),
             #selector(openFromMenu), symbol: "macwindow"
         )
         if let (key, modifiers) = equivalent {
@@ -107,19 +107,19 @@ final class MenuBarController: NSObject {
         }
         menu.addItem(open)
 
-        let archive = item("Archive to Inbox", #selector(handleArchive), key: "\r", symbol: "tray.and.arrow.down")
+        let archive = item(L10n.text("Archive to Inbox"), #selector(handleArchive), key: "\r", symbol: "tray.and.arrow.down")
         archive.keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(archive)
 
         menu.addItem(NSMenuItem.separator())
 
-        menu.addItem(submenu("Font", symbol: "textformat", options: FontFace.allCases,
+        menu.addItem(submenu(L10n.text("Font"), symbol: "textformat", options: FontFace.allCases,
                              title: { $0.displayName },
                              value: { $0.rawValue },
                              isOn: { $0 == self.actions.currentFontFace() },
                              action: #selector(selectFontFace(_:))))
 
-        menu.addItem(submenu("Transparency", symbol: "square.on.square", options: Transparency.allCases,
+        menu.addItem(submenu(L10n.text("Transparency"), symbol: "square.on.square", options: Transparency.allCases,
                              title: { $0.displayName },
                              value: { $0.rawValue },
                              isOn: { $0 == self.actions.currentTransparency() },
@@ -127,40 +127,40 @@ final class MenuBarController: NSObject {
 
         menu.addItem(NSMenuItem.separator())
 
-        let launch = item("Launch at Login", #selector(handleToggleLaunchAtLogin))
+        let launch = item(L10n.text("Launch at Login"), #selector(handleToggleLaunchAtLogin))
         launch.state = actions.currentLaunchAtLogin() ? .on : .off
         menu.addItem(launch)
 
-        let outside = item("Close When Clicking Outside", #selector(handleToggleDismissOnOutsideClick))
+        let outside = item(L10n.text("Close When Clicking Outside"), #selector(handleToggleDismissOnOutsideClick))
         outside.state = actions.currentDismissOnOutsideClick() ? .on : .off
         menu.addItem(outside)
 
-        let pointer = item("Open on Pointer's Screen", #selector(handleToggleOpensOnPointerScreen))
+        let pointer = item(L10n.text("Open on Pointer's Screen"), #selector(handleToggleOpensOnPointerScreen))
         pointer.state = actions.currentOpensOnPointerScreen() ? .on : .off
         menu.addItem(pointer)
 
         menu.addItem(NSMenuItem.separator())
 
-        menu.addItem(item("Set Shortcut…", #selector(handleSetHotKey), symbol: "command"))
-        menu.addItem(item("Storage Location…", #selector(handlePickStorageLocation), symbol: "folder"))
+        menu.addItem(item(L10n.text("Set Shortcut…"), #selector(handleSetHotKey), symbol: "command"))
+        menu.addItem(item(L10n.text("Storage Location…"), #selector(handlePickStorageLocation), symbol: "folder"))
         if actions.isStorageCustom() {
-            menu.addItem(item("Reset Storage Location", #selector(handleResetStorageLocation)))
+            menu.addItem(item(L10n.text("Reset Storage Location"), #selector(handleResetStorageLocation)))
         }
 
         // One submenu instead of three top-level "Reveal …" items.
-        let revealItem = NSMenuItem(title: "Reveal in Finder", action: nil, keyEquivalent: "")
+        let revealItem = NSMenuItem(title: L10n.text("Reveal in Finder"), action: nil, keyEquivalent: "")
         setSymbol("magnifyingglass", on: revealItem)
-        let reveal = NSMenu(title: "Reveal in Finder")
-        reveal.addItem(item("Scratchpad", #selector(handleRevealScratchpad)))
-        reveal.addItem(item("Inbox", #selector(handleRevealInbox)))
-        reveal.addItem(item("History", #selector(handleRevealHistory)))
+        let reveal = NSMenu(title: L10n.text("Reveal in Finder"))
+        reveal.addItem(item(L10n.text("Scratchpad"), #selector(handleRevealScratchpad)))
+        reveal.addItem(item(L10n.text("Inbox"), #selector(handleRevealInbox)))
+        reveal.addItem(item(L10n.text("History"), #selector(handleRevealHistory)))
         revealItem.submenu = reveal
         menu.addItem(revealItem)
 
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(item("About Wisp", #selector(handleShowAbout), symbol: "info.circle"))
+        menu.addItem(item(L10n.text("About Wisp"), #selector(handleShowAbout), symbol: "info.circle"))
         let quit = NSMenuItem(
-            title: "Quit Wisp",
+            title: L10n.text("Quit Wisp"),
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )

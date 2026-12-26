@@ -25,9 +25,9 @@ struct HotKeyCaptureOverlay: View {
             OverlayScrim(theme: theme)
 
             VStack(spacing: 12) {
-                Text("Press your shortcut")
+                Text(L10n.text("Press your shortcut"))
                     .font(.system(size: 17, weight: .semibold))
-                Text("must include ⌘, ⌥, or ⌃ — Esc to cancel")
+                Text(L10n.text("must include ⌘, ⌥, or ⌃ — Esc to cancel"))
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
                 if let errorMessage {
@@ -59,7 +59,7 @@ struct HotKeyCaptureOverlay: View {
             )
 
             guard HotKey.hasRequiredModifier(hotKey.modifiers) else {
-                errorMessage = "Add ⌘, ⌥, or ⌃ — shift on its own isn't enough."
+                errorMessage = L10n.text("Add ⌘, ⌥, or ⌃ — shift on its own isn't enough.")
                 return nil
             }
             if let reason = HotKey.reservedReason(for: hotKey) {

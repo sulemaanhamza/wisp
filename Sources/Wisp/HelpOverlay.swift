@@ -101,10 +101,10 @@ struct HelpOverlay: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 24) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Shortcuts")
+                        Text(L10n.text("Shortcuts"))
                             .font(.system(size: 15, weight: .semibold))
                         Spacer()
-                        Text("Esc or click to close")
+                        Text(L10n.text("Esc or click to close"))
                             .font(.system(size: 11))
                             .foregroundStyle(.tertiary)
                     }
@@ -153,7 +153,7 @@ struct HelpOverlay: View {
         VStack(alignment: .leading, spacing: 22) {
             ForEach(Array(sections)) { section in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(section.title)
+                    Text(L10n.text(section.title))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.tertiary)
                         .textCase(.uppercase)
@@ -184,12 +184,12 @@ private struct HelpRowView: View {
     private var menuRow: some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(row.how.joined(separator: ", "))
+                Text(row.how.map { L10n.text($0) }.joined(separator: ", "))
                     .font(.system(size: 13))
                     .foregroundStyle(.primary)
                 if isNew { newTag }
             }
-            Text(row.what)
+            Text(L10n.text(row.what))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -197,7 +197,7 @@ private struct HelpRowView: View {
     }
 
     private var newTag: some View {
-        Text("New")
+        Text(L10n.text("New"))
             .font(.system(size: 9, weight: .semibold))
             .textCase(.uppercase)
             .foregroundStyle(Color.accentColor)
@@ -206,7 +206,7 @@ private struct HelpRowView: View {
     private var shortcutRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(row.what)
+                Text(L10n.text(row.what))
                     .font(.system(size: 13))
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -215,7 +215,7 @@ private struct HelpRowView: View {
             Spacer(minLength: 8)
             HStack(spacing: 4) {
                 ForEach(row.how, id: \.self) { item in
-                    if row.kind == .keys { Keycap(text: item) } else { SyntaxChip(text: item) }
+                    if row.kind == .keys { Keycap(text: L10n.text(item)) } else { SyntaxChip(text: L10n.text(item)) }
                 }
             }
             .fixedSize()

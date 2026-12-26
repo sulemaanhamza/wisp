@@ -50,7 +50,7 @@ struct UpdateAvailableOverlay: View {
                             .fixedSize(horizontal: false, vertical: true)
                     } else if !highlights.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("What's new")
+                            Text(L10n.text("What's new"))
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(.tertiary)
                                 .textCase(.uppercase)
@@ -82,7 +82,7 @@ struct UpdateAvailableOverlay: View {
                     .pointerCursor()
 
                     Button(action: onLater) {
-                        Text("Later")
+                        Text(L10n.text("Later"))
                             .frame(minWidth: 60)
                     }
                     .pointerCursor()
@@ -97,13 +97,13 @@ struct UpdateAvailableOverlay: View {
     private var headline: String {
         switch state {
         case .available(let version, _):
-            return "Wisp \(version) is available"
+            return L10n.text("Wisp %@ is available", version)
         case .downloading(let version):
-            return "Downloading \(version)…"
+            return L10n.text("Downloading %@…", version)
         case .pending(let version):
-            return "Wisp \(version) is ready to install"
+            return L10n.text("Wisp %@ is ready to install", version)
         case .failed(let version):
-            return "Wisp \(version) couldn't install itself"
+            return L10n.text("Wisp %@ couldn't install itself", version)
         case .idle:
             return ""
         }
@@ -111,9 +111,9 @@ struct UpdateAvailableOverlay: View {
 
     private var primaryLabel: String {
         switch state {
-        case .pending: return "Restart Now"
-        case .failed: return "Download from GitHub"
-        default: return "Update & Restart"
+        case .pending: return L10n.text("Restart Now")
+        case .failed: return L10n.text("Download from GitHub")
+        default: return L10n.text("Update & Restart")
         }
     }
 
@@ -121,7 +121,7 @@ struct UpdateAvailableOverlay: View {
     /// the highlights are no longer the useful thing to say.
     private var explanation: String? {
         guard case .failed = state else { return nil }
-        return "Wisp couldn't replace its own app bundle. This usually means /Applications needs an admin, or Wisp is running from Downloads. Download it and drag it in once, and updates will work from then on."
+        return L10n.text("Wisp couldn't replace its own app bundle. This usually means /Applications needs an admin, or Wisp is running from Downloads. Download it and drag it in once, and updates will work from then on.")
     }
 
     private var isDownloading: Bool {

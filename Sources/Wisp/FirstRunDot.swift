@@ -17,7 +17,7 @@ struct FirstRunDot: View {
         }
         .buttonStyle(.plain)
         .pointerCursor()
-        .help("Quick tour")
-        .accessibilityLabel("Quick tour")
+        .help(L10n.text("Quick tour"))
+        .accessibilityLabel(L10n.text("Quick tour"))
     }
 }

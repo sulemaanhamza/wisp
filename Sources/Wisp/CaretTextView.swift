@@ -197,7 +197,7 @@ final class CaretTextView: NSTextView {
     private var hoveredTick: Int? {
         didSet {
             guard hoveredTick != oldValue else { return }
-            toolTip = hoveredTick == nil ? nil : "Mark done"
+            toolTip = hoveredTick == nil ? nil : L10n.text("Mark done")
         }
     }
     /// Where the hovered tick's label is drawn, to repaint just that.
