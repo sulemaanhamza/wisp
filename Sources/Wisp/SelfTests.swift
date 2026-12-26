@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Carbon.HIToolbox
+import Dispatch
 
 /// In-process smoke tests for the pure-logic parts of Wisp.
 ///
@@ -622,6 +623,76 @@ enum SelfTests {
         check("inbox: filename sorts by time",
               Inbox.filename(at: Date(timeIntervalSince1970: 1_000))
                 < Inbox.filename(at: Date(timeIntervalSince1970: 2_000)))
+
+        let inboxRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("wisp-inbox-tests-\(UUID().uuidString)")
+        let inboxDate = Date(timeIntervalSince1970: 1_700_000_000)
+        let inboxBase = Inbox.filename(at: inboxDate)
+        let inboxStem = String(inboxBase.dropLast(Inbox.suffix.count))
+        let inboxFM = FileManager.default
+        do {
+            defer { try? inboxFM.removeItem(at: inboxRoot) }
+            let first = try Inbox.archive(text: "first\n", at: inboxDate, in: inboxRoot)
+            let second = try Inbox.archive(text: "second", at: inboxDate, in: inboxRoot)
+            check("inbox: first archive retains the timestamp filename", first.lastPathComponent == inboxBase)
+            check("inbox: a collision keeps the numeric suffix", second.lastPathComponent == "\(inboxStem)-1.md")
+            let firstText = try String(contentsOf: first, encoding: .utf8)
+            let secondText = try String(contentsOf: second, encoding: .utf8)
+            check("inbox: both files retain their exact text", firstText == "first\n" && secondText == "second")
+
+            // Fixed occupied destinations exercise the exclusive-rename
+            // retry deterministically, even when no other writer is running.
+            let alias = inboxRoot.appendingPathComponent("\(inboxStem)-2.md")
+            try inboxFM.createSymbolicLink(at: alias, withDestinationURL: first)
+            let third = try Inbox.archive(text: "third", at: inboxDate, in: inboxRoot)
+            let viaAlias = try String(contentsOf: alias, encoding: .utf8)
+            check("inbox: occupied symbolic-link name is not replaced",
+                  third.lastPathComponent == "\(inboxStem)-3.md" && viaAlias == "first\n"
+                    && (try? inboxFM.destinationOfSymbolicLink(atPath: alias.path)) != nil)
+
+            // The old existence probe also missed dangling symlinks.
+            let dangling = inboxRoot.appendingPathComponent("\(inboxStem)-4.md")
+            let absent = inboxRoot.appendingPathComponent("absent")
+            try inboxFM.createSymbolicLink(at: dangling, withDestinationURL: absent)
+            let originalLinkTarget = try inboxFM.destinationOfSymbolicLink(atPath: dangling.path)
+            let directory = inboxRoot.appendingPathComponent("\(inboxStem)-5.md")
+            try inboxFM.createDirectory(at: directory, withIntermediateDirectories: false)
+            let fourth = try Inbox.archive(text: "fourth", at: inboxDate, in: inboxRoot)
+            let linkTarget = try inboxFM.destinationOfSymbolicLink(atPath: dangling.path)
+            var isDirectory: ObjCBool = false
+            check("inbox: dangling link and directory each occupy an archive name",
+                  fourth.lastPathComponent == "\(inboxStem)-6.md"
+                    && linkTarget == originalLinkTarget && !inboxFM.fileExists(atPath: absent.path)
+                    && inboxFM.fileExists(atPath: directory.path, isDirectory: &isDirectory)
+                    && isDirectory.boolValue)
+
+            let concurrent = inboxRoot.appendingPathComponent("concurrent")
+            try inboxFM.createDirectory(at: concurrent, withIntermediateDirectories: false)
+            let count = 16
+            DispatchQueue.concurrentPerform(iterations: count) { i in
+                _ = try? Inbox.archive(text: "thought \(i)", at: inboxDate, in: concurrent)
+            }
+            let filed = try inboxFM.contentsOfDirectory(at: concurrent, includingPropertiesForKeys: nil)
+            let contents = try Set(filed.map { try String(contentsOf: $0, encoding: .utf8) })
+            let expectedNames = Set([inboxBase] + (1..<count).map { "\(inboxStem)-\($0).md" })
+            check("inbox: concurrent archives publish all unique timestamp names",
+                  Set(filed.map(\.lastPathComponent)) == expectedNames)
+            check("inbox: concurrent archives preserve every complete thought",
+                  contents == Set((0..<count).map { "thought \($0)" }))
+            let entries = try inboxFM.contentsOfDirectory(atPath: inboxRoot.path)
+            check("inbox: staging directories removed",
+                  !entries.contains { $0.hasPrefix(".wisp-inbox-") })
+
+            let blocked = inboxRoot.appendingPathComponent("not-a-directory")
+            try "do not replace".write(to: blocked, atomically: true, encoding: .utf8)
+            let failed = (try? Inbox.archive(text: "unsaved", at: inboxDate, in: blocked)) == nil
+            let blockedText = try String(contentsOf: blocked, encoding: .utf8)
+            check("inbox: storage error throws without replacing the existing file",
+                  failed && blockedText == "do not replace")
+        } catch {
+            print("Inbox test fixture failed: \(error)")
+            check("inbox: test fixture completed", false)
+        }
 
         // MARK: - Transparency
 
