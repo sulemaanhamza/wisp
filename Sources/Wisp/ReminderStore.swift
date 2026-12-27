@@ -680,7 +680,7 @@ final class SystemReminderScheduler: ReminderScheduling {
     /// way there.
     nonisolated static func registerActions() {
         guard isAppBundle else { return }
-        let done = UNNotificationAction(identifier: doneAction, title: "Done", options: [])
+        let done = UNNotificationAction(identifier: doneAction, title: L10n.text("Done"), options: [])
         UNUserNotificationCenter.current().setNotificationCategories([
             UNNotificationCategory(identifier: category, actions: [done], intentIdentifiers: [], options: []),
         ])

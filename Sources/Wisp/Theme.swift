@@ -114,9 +114,9 @@ enum Transparency: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .off: return "Off"
-        case .subtle: return "Subtle"
-        case .strong: return "Strong"
+        case .off: return L10n.text("Off")
+        case .subtle: return L10n.text("Subtle")
+        case .strong: return L10n.text("Strong")
         }
     }
 

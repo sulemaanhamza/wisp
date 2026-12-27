@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         CaretTextView.reminderLabel = { line in
             ReminderStore.shared.label(forLine: line).map {
                 TrailingLabel(
-                    full: $0.text() + ($0.namesTime && Reminders.asksToRepeat(line) ? ", once" : ""),
+                    full: $0.text() + ($0.namesTime && Reminders.asksToRepeat(line) ? L10n.text(", once") : ""),
                     short: $0.shortText(), symbol: $0.symbol, ticksLine: $0.ticksLine
                 )
             }
@@ -104,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         // combo. Tries Carbon registration; on failure we restore the
         // previous binding and surface a user-readable error.
         model.tryUpdateHotKey = { [weak self] hk in
-            guard let self else { return "Internal error" }
+            guard let self else { return L10n.text("Internal error") }
             if self.registerHotKey(hk) {
                 self.model.hotKey = hk
                 return nil
@@ -113,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             // app or macOS itself owns it. Re-register the previous
             // one so the user isn't left without any hotkey.
             _ = self.registerHotKey(self.model.hotKey)
-            return "\(hk.displayString) is already used by another app or macOS. Try another combo."
+            return L10n.text("%@ is already used by another app or macOS. Try another combo.", hk.displayString)
         }
 
         Task { await updater.check() }
@@ -296,9 +296,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         NSApp.activate(ignoringOtherApps: true)
 
         let openPanel = NSOpenPanel()
-        openPanel.title = "Choose Wisp's Storage Folder"
-        openPanel.prompt = "Choose"
-        openPanel.message = "Pick a folder for scratchpad.md. One inside iCloud Drive or Dropbox syncs it across Macs; one inside an Obsidian vault makes it a note there."
+        openPanel.title = L10n.text("Choose Wisp's Storage Folder")
+        openPanel.prompt = L10n.text("Choose")
+        openPanel.message = L10n.text("Pick a folder for scratchpad.md. One inside iCloud Drive or Dropbox syncs it across Macs; one inside an Obsidian vault makes it a note there.")
         openPanel.canChooseFiles = false
         openPanel.canChooseDirectories = true
         openPanel.canCreateDirectories = true
@@ -309,10 +309,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
         if StorageLocation.hasScratchpad(in: folder) {
             let alert = NSAlert()
-            alert.messageText = "A scratchpad already exists in this folder"
-            alert.informativeText = "Use the existing one? Your current text will be saved as a backup file in the previous location."
-            alert.addButton(withTitle: "Use Existing")
-            alert.addButton(withTitle: "Cancel")
+            alert.messageText = L10n.text("A scratchpad already exists in this folder")
+            alert.informativeText = L10n.text("Use the existing one? Your current text will be saved as a backup file in the previous location.")
+            alert.addButton(withTitle: L10n.text("Use Existing"))
+            alert.addButton(withTitle: L10n.text("Cancel"))
             alert.alertStyle = .informational
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
@@ -330,9 +330,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
             if let backupURL = result.backupURL {
                 let alert = NSAlert()
-                alert.messageText = "Local text saved as backup"
-                alert.informativeText = "Your previous scratchpad was saved to:\n\(backupURL.path)"
-                alert.addButton(withTitle: "OK")
+                alert.messageText = L10n.text("Local text saved as backup")
+                alert.informativeText = L10n.text("Your previous scratchpad was saved to:\n%@", backupURL.path)
+                alert.addButton(withTitle: L10n.text("OK"))
                 alert.alertStyle = .informational
                 _ = alert.runModal()
             }
@@ -354,7 +354,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     private func showStandardAboutPanel() {
         let credits = NSMutableAttributedString(
-            string: "A scratchpad one keypress away. MIT licensed.\n",
+            string: L10n.text("A scratchpad one keypress away. MIT licensed.\n"),
             attributes: [
                 .font: NSFont.systemFont(ofSize: 11),
                 .foregroundColor: NSColor.secondaryLabelColor,

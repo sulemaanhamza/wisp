@@ -99,10 +99,10 @@ enum StorageLocation {
         case destinationNotDownloaded
 
         var errorDescription: String? {
-            "That folder's scratchpad hasn't downloaded from iCloud yet."
+            L10n.text("That folder's scratchpad hasn't downloaded from iCloud yet.")
         }
         var recoverySuggestion: String? {
-            "Wisp has asked iCloud for it. Try again in a moment."
+            L10n.text("Wisp has asked iCloud for it. Try again in a moment.")
         }
     }
 

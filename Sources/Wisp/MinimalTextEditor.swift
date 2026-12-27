@@ -65,7 +65,7 @@ struct MinimalTextEditor: NSViewRepresentable {
         textView.isAutomaticTextReplacementEnabled = false
         textView.textContainerInset = .zero
         textView.textContainer?.lineFragmentPadding = 0
-        textView.setAccessibilityLabel("Scratchpad")
+        textView.setAccessibilityLabel(L10n.text("Scratchpad"))
         textView.string = text
         textView.textStorage?.delegate = context.coordinator
         context.coordinator.observeWidth(of: scrollView, textView: textView)

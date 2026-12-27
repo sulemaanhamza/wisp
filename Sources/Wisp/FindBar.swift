@@ -25,7 +25,7 @@ struct FindBar: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
 
-            TextField("Find", text: $query)
+            TextField(L10n.text("Find"), text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .focused($focused)
@@ -38,11 +38,11 @@ struct FindBar: View {
 
             Divider().frame(height: 16)
 
-            iconButton("chevron.up", help: "Previous (⇧↵)", action: onPrev)
+            iconButton("chevron.up", help: L10n.text("Previous (⇧↵)"), action: onPrev)
                 .disabled(matchCount == 0)
-            iconButton("chevron.down", help: "Next (↵)", action: onNext)
+            iconButton("chevron.down", help: L10n.text("Next (↵)"), action: onNext)
                 .disabled(matchCount == 0)
-            iconButton("xmark", help: "Close (Esc)", action: onClose)
+            iconButton("xmark", help: L10n.text("Close (Esc)"), action: onClose)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -71,7 +71,7 @@ struct FindBar: View {
 
     private var countLabel: String {
         if query.isEmpty { return "" }
-        if matchCount == 0 { return "none" }
+        if matchCount == 0 { return L10n.text("none") }
         return "\(currentIndex)/\(matchCount)"
     }
 

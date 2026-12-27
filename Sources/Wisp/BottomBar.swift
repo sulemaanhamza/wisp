@@ -34,21 +34,21 @@ struct BottomBar: View {
             }
             .animation(.easeOut(duration: 0.2), value: notice)
             if noteUnavailable {
-                Text("can't open your note")
+                Text(L10n.text("can't open your note"))
                     .foregroundStyle(.orange)
-                    .help("Wisp can't read scratchpad.md in its storage folder yet, so nothing is being saved over it. What you type here is kept, and added to the note once it can be read.")
+                    .help(L10n.text("Wisp can't read scratchpad.md in its storage folder yet, so nothing is being saved over it. What you type here is kept, and added to the note once it can be read."))
             } else if saveFailed {
-                Text("couldn't save")
+                Text(L10n.text("couldn't save"))
                     .foregroundStyle(.orange)
-                    .help("Wisp can't write to its storage folder. Your text is still here — pick another folder from the menu bar icon.")
+                    .help(L10n.text("Wisp can't write to its storage folder. Your text is still here — pick another folder from the menu bar icon."))
             }
             Spacer()
             updateIndicator
             QuietButton(
                 action: onHelpClick,
                 help: hasUnseenTips
-                    ? "Shortcuts and formatting — something new in here"
-                    : "Keyboard shortcuts and formatting"
+                    ? L10n.text("Shortcuts and formatting — something new in here")
+                    : L10n.text("Keyboard shortcuts and formatting")
             ) {
                 // Same beacon as the first-run dot, footer-sized. The
                 // two never appear together: unseen tips are only
@@ -69,12 +69,12 @@ struct BottomBar: View {
                     .font(.system(size: 11, weight: .regular))
                     .frame(width: 24, height: 20)
             }
-            QuietButton(action: onCycleFontSize, help: "Text size (⌘- / ⌘=)") {
+            QuietButton(action: onCycleFontSize, help: L10n.text("Text size (⌘- / ⌘=)")) {
                 Text("Aa")
                     .font(.system(size: indicatorSize, weight: .medium, design: .serif))
                     .frame(width: 30, height: 20)
             }
-            Text("esc to close")
+            Text(L10n.text("esc to close"))
         }
         .font(.system(size: 11, weight: .regular))
         .foregroundStyle(contrast == .increased ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
@@ -88,18 +88,18 @@ struct BottomBar: View {
         case .idle:
             EmptyView()
         case .available(let version, _):
-            QuietButton(action: onUpdateClick, help: "New version available") {
+            QuietButton(action: onUpdateClick, help: L10n.text("New version available")) {
                 Label("v\(version)", systemImage: "arrow.up.circle")
             }
         case .downloading(let version):
-            Label("downloading v\(version)…", systemImage: "arrow.down.circle")
+            Label(L10n.text("downloading v%@…", version), systemImage: "arrow.down.circle")
         case .pending(let version):
-            QuietButton(action: onUpdateClick, help: "Restart Wisp to apply the update") {
-                Label("v\(version) ready — restart to apply", systemImage: "arrow.clockwise.circle")
+            QuietButton(action: onUpdateClick, help: L10n.text("Restart Wisp to apply the update")) {
+                Label(L10n.text("v%@ ready — restart to apply", version), systemImage: "arrow.clockwise.circle")
             }
         case .failed(let version):
-            QuietButton(action: onUpdateClick, help: "Wisp couldn't replace itself. Opens the download page.") {
-                Label("v\(version) — download manually", systemImage: "arrow.up.forward.square")
+            QuietButton(action: onUpdateClick, help: L10n.text("Wisp couldn't replace itself. Opens the download page.")) {
+                Label(L10n.text("v%@ — download manually", version), systemImage: "arrow.up.forward.square")
             }
         }
     }
@@ -114,9 +114,9 @@ struct BottomBar: View {
 
     private var themeButtonHelp: String {
         switch themePreference.next {
-        case .light: return "Switch to light theme"
-        case .dark: return "Switch to dark theme"
-        case .system: return "Follow system appearance"
+        case .light: return L10n.text("Switch to light theme")
+        case .dark: return L10n.text("Switch to dark theme")
+        case .system: return L10n.text("Follow system appearance")
         }
     }
 
@@ -130,7 +130,7 @@ struct BottomBar: View {
     }
 
     private var wordsLabel: String {
-        wordCount == 1 ? "1 word" : "\(wordCount) words"
+        L10n.words(wordCount)
     }
 }
 

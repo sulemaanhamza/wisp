@@ -17,17 +17,17 @@ struct TourOverlay: View {
             OverlayScrim(theme: theme, onTap: onDismiss)
 
             VStack(alignment: .leading, spacing: 16) {
-                Text("Welcome to Wisp")
+                Text(L10n.text("Welcome to Wisp"))
                     .font(.system(size: 17, weight: .semibold))
 
-                tip(hotKey, "summon Wisp from anywhere", key: true)
-                tip("Menu bar icon", "right-click for fonts, transparency, and your shortcut")
-                tip("⌘/", "every shortcut and format — or the ? in the footer", key: true)
+                tip(hotKey, L10n.text("summon Wisp from anywhere"), key: true)
+                tip(L10n.text("Menu bar icon"), L10n.text("right-click for fonts, transparency, and your shortcut"))
+                tip("⌘/", L10n.text("every shortcut and format — or the ? in the footer"), key: true)
 
                 HStack {
                     Spacer()
                     Button(action: onDismiss) {
-                        Text("Got it")
+                        Text(L10n.text("Got it"))
                             .frame(minWidth: 72)
                     }
                     .buttonStyle(PrimaryButtonStyle())
