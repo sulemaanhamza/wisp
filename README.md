@@ -49,6 +49,7 @@ Rather not use Terminal? Open Wisp once and dismiss the warning, then go to **Sy
 - **Emoji shortcodes** — `:rocket:` `:fire:` `:heart:` `:check:` and more
 - **Inline maths** — end a line with `=`: `12 × 4.5 + 20 =`, `5 km in mi =`, `20% of 150 =`, `$12 × 3 =`. The answer shows dimmed; Tab types it in
 - **Reminders** — start a line with "Remind me": `Remind me in 10 minutes to check this`, `Remind me Friday at 3pm to …`. You get a notification, and clicking it opens Wisp on that line
+  Russian commands are also supported when the exact time opens the command: `Напомни мне через 10 минут проверить почту`, `Напомни мне завтра в 15:00 позвонить`. Use whole minutes or hours, or today/tomorrow/the day after tomorrow with a 24-hour clock. A time range or ambiguous/missing time isn't scheduled; lines loaded from disk still don't set reminders.
 - **Today's date** — ⇧⌘D
 - **Bold / Italic** — ⌘B / ⌘I
 - **Text size** — ⌘- / ⌘= / ⌘0

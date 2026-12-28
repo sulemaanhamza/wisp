@@ -28,23 +28,27 @@ enum Reminders {
         pattern: #"^\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+|>\s+)?"#
     )
 
-    /// The words after "Remind me", or nil when the line isn't a
-    /// reminder. The phrase has to open the line — after a bullet,
-    /// number, checkbox or quote — so "I told him to remind me
-    /// tomorrow" isn't one. A ticked task is done, so it isn't either.
-    static func body(ofLine line: String) -> String? {
+    nonisolated private static let prefixes = ["remind me", "напомни мне"]
+
+    /// The phrase has to open the line — after a bullet, number,
+    /// checkbox or quote. A ticked task is done, so it isn't a reminder.
+    /// Keep the language with its body: Russian syntax isn't passed to
+    /// English's lenient date reader.
+    private static func command(ofLine line: String) -> (body: String, russian: Bool)? {
         guard !Checkbox.isChecked(line) else { return nil }
         let text = sentence(ofLine: line)
-        guard text.lowercased().hasPrefix("remind me") else { return nil }
-        var rest = text.dropFirst("remind me".count)
+        let lower = text.lowercased()
+        guard let prefix = prefixes.first(where: { lower.hasPrefix($0) }) else { return nil }
+        var rest = text.dropFirst(prefix.count)
         if rest.first == ":" || rest.first == "," {
-            // "Remind me: tomorrow …" reads the same as without the colon.
             rest = rest.dropFirst()
         } else if !(rest.isEmpty || rest.first == " " || rest.first == "\t") {
-            return nil  // "remind meeting"
+            return nil
         }
-        return rest.trimmingCharacters(in: .whitespaces)
+        return (rest.trimmingCharacters(in: .whitespaces), prefix == prefixes[1])
     }
+
+    static func body(ofLine line: String) -> String? { command(ofLine: line)?.body }
 
     static func isReminder(_ line: String) -> Bool { body(ofLine: line) != nil }
 
@@ -60,7 +64,8 @@ enum Reminders {
     /// "every day", "weekly": the line asks for something Wisp doesn't
     /// do. It's reminded once, and its label says so.
     static func asksToRepeat(_ line: String) -> Bool {
-        guard let body = body(ofLine: line) else { return false }
+        guard let command = command(ofLine: line), !command.russian else { return false }
+        let body = command.body
         return repeatWords.firstMatch(in: body, range: NSRange(location: 0, length: (body as NSString).length)) != nil
     }
 
@@ -74,8 +79,17 @@ enum Reminders {
         var start = line.location
         let end = NSMaxRange(line)
         while start < end, " \t-*+>[]xX0123456789.)".utf16.contains(ns.character(at: start)) { start += 1 }
-        guard end - start >= 9 else { return false }
-        return ns.compare("remind me", options: .caseInsensitive, range: NSRange(location: start, length: 9)) == .orderedSame
+        return prefixes.contains { prefix in
+            let length = prefix.utf16.count
+            return end - start >= length
+                && ns.compare(prefix, options: .caseInsensitive, range: NSRange(location: start, length: length)) == .orderedSame
+        }
+    }
+
+    /// The editor's cheaper check over several edited lines before it
+    /// enumerates individual paragraphs and their draft reminders.
+    nonisolated static func containsReminderPrefix(_ ns: NSString, in range: NSRange) -> Bool {
+        prefixes.contains { ns.range(of: $0, options: .caseInsensitive, range: range).location != NSNotFound }
     }
 
     /// The line ticked off, as the notification's Done button leaves it:
@@ -107,7 +121,8 @@ enum Reminders {
     /// line as written.
     static func task(ofLine line: String, phrase: String) -> String {
         let whole = sentence(ofLine: line)
-        guard let body = body(ofLine: line), !phrase.isEmpty else { return whole }
+        guard let command = command(ofLine: line), !phrase.isEmpty else { return whole }
+        let body = command.body
         // The phrase is kept with single spaces; match it loosely.
         let words = phrase.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }
         let loose = words.joined(separator: #"\s+"#)
@@ -118,12 +133,16 @@ enum Reminders {
         if let opening = try? NSRegularExpression(pattern: "^" + loose + #"(?=[\s,:]|$)"#, options: .caseInsensitive),
            let m = opening.firstMatch(in: body, range: all) {
             rest = ns.substring(from: NSMaxRange(m.range))
-        } else if let closing = try? NSRegularExpression(pattern: #"(?<=\s)"# + loose + #"\s*[.!]?$"#, options: .caseInsensitive),
+        } else if !command.russian, let closing = try? NSRegularExpression(pattern: #"(?<=\s)"# + loose + #"\s*[.!]?$"#, options: .caseInsensitive),
                   let m = closing.firstMatch(in: body, range: all) {
             rest = ns.substring(to: m.range.location)
             closed = true
         }
         guard var task = rest?.trimmingCharacters(in: CharacterSet(charactersIn: " \t,:;-–—")) else { return whole }
+        if command.russian {
+            guard task.contains(where: { $0.isLetter || $0.isNumber }), let first = task.first else { return whole }
+            return first.uppercased() + task.dropFirst()
+        }
         // "Monday or Tuesday to call": there was more to the time than
         // the words Wisp took.
         if task.range(of: #"^(?:or|and|from)\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return whole }
@@ -235,11 +254,86 @@ enum Reminders {
     /// `now` places what Wisp reads itself. Days and dates come from
     /// macOS's reader, which always works from the real clock.
     static func read(_ line: String, now: Date = Date(), calendar: Calendar = .current) -> (reading: Reading, phrase: String)? {
-        guard let body = body(ofLine: line) else { return nil }
+        guard let command = command(ofLine: line) else { return nil }
         // Spacing inside the time words isn't a change to them.
-        return readBody(body, now: now, calendar: calendar).map {
+        let result = command.russian
+            ? readRussianBody(command.body, now: now, calendar: calendar)
+            : readBody(command.body, now: now, calendar: calendar)
+        return result.map {
             ($0.reading, $0.phrase.split(whereSeparator: \.isWhitespace).joined(separator: " "))
         }
+    }
+
+    // Russian intentionally supports a small, explicit grammar:
+    // an integer number of minutes/hours, or a named day with a 24-hour
+    // clock. The time must open the body; task text never adds a time.
+    private static let russianSpan = try! NSRegularExpression(
+        pattern: #"^через[ \t]+([0-9]+)[ \t]+(минуту|минуты|минут|часа|часов|час)(?=$|[ \t,:])"#,
+        options: .caseInsensitive
+    )
+    private static let russianDay = try! NSRegularExpression(
+        pattern: #"^(сегодня|завтра|послезавтра)[ \t]+в[ \t]+([0-9]{1,2}):([0-9]{2})(?=$|[ \t,:])"#,
+        options: .caseInsensitive
+    )
+    private static let russianAmbiguousTail = try! NSRegularExpression(
+        pattern: #"^(?:или|либо|и|а|но|до|с|в|через|сегодня|завтра|послезавтра|лучше|потом|затем|ещё|еще|плюс|каждый|каждую|каждое|каждые|ежедневно|еженедельно|ежемесячно|ежегодно|утра|вечера|ночи|дня|секунда|секунды|секунд|минуту|минуты|минут|час|часа|часов|or|and|until|at|in|every)(?!\p{L})"#,
+        options: .caseInsensitive
+    )
+
+    private static let russianConflictingTime = try! NSRegularExpression(
+        pattern: #"(?<!\p{L})(?:или|либо|или же|а лучше|лучше|до)\s+(?:в\s+[0-9]|через\s+[0-9]|[0-9]{1,2}:|сегодня|завтра|послезавтра)(?!\p{L})"#,
+        options: .caseInsensitive
+    )
+    private static let russianRepeat = try! NSRegularExpression(
+        pattern: #"(?<!\p{L})(?:каждый\s+(?:день|час|месяц|год|понедельник|вторник|четверг)|каждую\s+(?:минуту|неделю|среду|пятницу|субботу)|каждое\s+воскресенье|каждые\s+(?:[0-9]+\s+)?(?:секунды|секунд|минуты|минут|часы|часов|дни|дней|сутки|недели|недель|месяцы|месяцев|годы|лет)|ежедневно|еженедельно|ежемесячно|ежегодно)(?!\p{L})"#,
+        options: .caseInsensitive
+    )
+
+    private static func readRussianBody(_ body: String, now: Date, calendar: Calendar) -> (reading: Reading, phrase: String)? {
+        let ns = body as NSString
+        let all = NSRange(location: 0, length: ns.length)
+        guard let match = russianSpan.firstMatch(in: body, range: all)
+                ?? russianDay.firstMatch(in: body, range: all) else { return (.noTime, "") }
+        let phrase = ns.substring(with: match.range)
+        let tail = ns.substring(from: NSMaxRange(match.range))
+        // Do not schedule the first half of a range, an alternative,
+        // a repeated reminder, or an unfinished/extended time expression.
+        if !tail.isEmpty {
+            let task = tail.trimmingCharacters(in: CharacterSet(charactersIn: " \t,:"))
+            let taskRange = NSRange(location: 0, length: (task as NSString).length)
+            guard task.first?.isLetter == true,
+                  russianAmbiguousTail.firstMatch(in: task, range: taskRange) == nil,
+                  russianConflictingTime.firstMatch(in: task, range: taskRange) == nil,
+                  russianRepeat.firstMatch(in: task, range: taskRange) == nil
+            else { return (.noTime, "") }
+        }
+
+        if match.numberOfRanges == 3 {
+            guard let count = Int(ns.substring(with: match.range(at: 1))), count > 0 else { return (.noTime, "") }
+            let unit = ns.substring(with: match.range(at: 2)).lowercased()
+            let unitSeconds: Double = unit.hasPrefix("минут") ? 60 : 3600
+            guard Double(count) <= longestSpan / unitSeconds else { return (.noTime, "") }
+            let seconds = Double(count) * unitSeconds
+            return (.at(now.addingTimeInterval(seconds)), phrase)
+        }
+
+        let name = ns.substring(with: match.range(at: 1)).lowercased()
+        let offset = name == "сегодня" ? 0 : name == "завтра" ? 1 : 2
+        guard let hour = Int(ns.substring(with: match.range(at: 2))), (0...23).contains(hour),
+              let minute = Int(ns.substring(with: match.range(at: 3))), (0...59).contains(minute),
+              let day = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now))
+        else { return (.noTime, "") }
+
+        // A non-existent wall-clock time (spring gap) or two occurrences
+        // of the same wall-clock time (autumn fold) isn't an exact time.
+        // Do not silently roll it forward or pick one of the occurrences.
+        let components = DateComponents(hour: hour, minute: minute, second: 0)
+        let beforeDay = calendar.startOfDay(for: day).addingTimeInterval(-1)
+        guard let first = calendar.nextDate(after: beforeDay, matching: components, matchingPolicy: .strict, repeatedTimePolicy: .first),
+              let last = calendar.nextDate(after: beforeDay, matching: components, matchingPolicy: .strict, repeatedTimePolicy: .last),
+              first == last, calendar.isDate(first, inSameDayAs: day)
+        else { return (.noTime, "") }
+        return (first > now ? .at(first) : .past, phrase)
     }
 
     private static func readBody(_ body: String, now: Date, calendar: Calendar) -> (reading: Reading, phrase: String)? {
