@@ -253,6 +253,11 @@ final class EditorModel: ObservableObject {
     /// what the file holds, so a disk reload can never discard edits
     /// that haven't been saved yet.
     private var lastSavedText: String = ""
+    /// Unique to this session: a previous crash's recovery file must
+    /// never be replaced by a later session's draft.
+    private let failedDraftURL = StorageLocation.defaultFolder
+        .appendingPathComponent("FailedSave-\(UUID().uuidString).md")
+    private var hasFailedDraft = false
 
     init() {
         if let saved = UserDefaults.standard.string(forKey: "Theme"),
@@ -462,7 +467,12 @@ final class EditorModel: ObservableObject {
             // What's about to leave the screen goes to history first. A
             // sync that delivers an emptied or cut-short file is the case
             // this is for; an ordinary one costs a deduplicated copy.
-            Snapshots.recordCheckpoint(text: text)
+            do {
+                try Snapshots.preserveBeforeReload(text: text)
+            } catch {
+                showNotice("Couldn't keep a copy in History")
+                return
+            }
             isReloading = true
             text = loaded
             isReloading = false
@@ -534,6 +544,7 @@ final class EditorModel: ObservableObject {
         noteUnavailable = false
         // The folder switch took what was typed with it.
         Self.keepUnsaved("")
+        clearFailedDraft()
         ReminderStore.shared.loaded(newText)
     }
 
@@ -790,20 +801,35 @@ final class EditorModel: ObservableObject {
         }
         let newText = text
         guard newText != lastSavedText || saveFailed else { return }
-        keepOthersChanges(replacedBy: newText)
-        // The old version goes to history first, while it still exists
-        // on disk — this is the accidental select-all-and-type case.
-        Snapshots.recordOnSave(old: lastSavedText, new: newText)
+        let url = StorageLocation.currentURL
+        let diskMovedOn = Self.diskMovedOn(
+            fileMTime: Self.fileMTime(at: url), lastLoadedMTime: lastLoadedMTime
+        )
         do {
-            try Self.write(newText)
+            let keptOther = try Snapshots.saveProtectingHistory(
+                old: lastSavedText, new: newText, diskMovedOn: diskMovedOn, at: url
+            ) {
+                try Self.write(newText)
+            }
+            if keptOther { showNotice("Other changes kept in History") }
             lastSavedText = newText
             lastLoadedMTime = Self.fileMTime(at: StorageLocation.currentURL)
             saveFailed = false
+            clearFailedDraft()
         } catch {
             // Keep lastSavedText untouched: the text stays "unsaved",
             // so the next change retries and a reload can't overwrite
             // it with the stale copy on disk.
             saveFailed = true
+            if error is Snapshots.ProtectionError {
+                showNotice("Couldn't keep a copy in History")
+            }
+            // A local copy may still succeed when History itself or a
+            // chosen storage folder is unavailable. Don't claim that it
+            // exists if saving the draft failed too.
+            if (try? Snapshots.keepFailedDraft(text: newText, at: failedDraftURL)) != nil {
+                hasFailedDraft = true
+            }
         }
         // Even if the write failed: a reminder whose line was deleted,
         // ticked or changed is cancelled; one that comes back soon after
@@ -811,22 +837,12 @@ final class EditorModel: ObservableObject {
         ReminderStore.shared.reconcile(noteText: newText)
     }
 
-    /// Wisp reads the file when the panel opens, not while it's open. If
-    /// another Mac or another editor has written it since, this save is
-    /// about to replace their version: put it in history first.
-    private func keepOthersChanges(replacedBy newText: String) {
-        let url = StorageLocation.currentURL
-        guard Self.diskMovedOn(fileMTime: Self.fileMTime(at: url), lastLoadedMTime: lastLoadedMTime) else { return }
-        guard let theirs = try? String(contentsOf: url, encoding: .utf8) else {
-            // Written in another encoding, or cut short mid-character:
-            // kept as it is, byte for byte.
-            Snapshots.recordFile(at: url)
-            showNotice("Other changes kept in History")
-            return
+    private func clearFailedDraft() {
+        guard hasFailedDraft else { return }
+        // Only our own session's file is ours to remove.
+        if (try? FileManager.default.removeItem(at: failedDraftURL)) != nil {
+            hasFailedDraft = false
         }
-        guard theirs != lastSavedText, theirs != newText else { return }
-        Snapshots.recordCheckpoint(text: theirs)
-        showNotice("Other changes kept in History")
     }
 
     private func scheduleSave() {

@@ -48,7 +48,13 @@ launch is not an empty note: `EditorModel.readNote` tells "no note yet"
 from "a note we can't get at", and until the second clears nothing is
 saved. And before any save, if the file's modification time has moved
 past the one Wisp recorded, someone else wrote it; that version goes to
-History first.
+History first. These protective snapshots (including the large-shrink
+guard) are mandatory, not best-effort checkpoints: a failed backup
+stops the overwrite. A failed save also attempts to keep the whole
+draft in a separate, session-specific `FailedSave-….md` in Wisp's own
+Application Support folder, without modifying another session's draft
+or automatically merging it into a note. There is no guarantee of a
+disk copy when even the local recovery folder is unavailable.
 
 **Replacing the text ends the undo history.** Anything that assigns the
 whole text from outside the editor goes through `Coordinator.adopt`,

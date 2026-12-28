@@ -2612,6 +2612,120 @@ enum SelfTests {
               EditorModel.diskMovedOn(fileMTime: wrote, lastLoadedMTime: nil))
         check("moved on: no file, nothing to keep", !EditorModel.diskMovedOn(fileMTime: nil, lastLoadedMTime: wrote))
 
+        // MARK: - Mandatory safety snapshots and unsaved recovery
+
+        // A regular file in place of the History directory fails
+        // consistently even for an account that can bypass permissions.
+        // All note, history and draft paths below are disposable.
+        let protectionRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("wisp-protection-\(UUID().uuidString)")
+        let protectionFM = FileManager.default
+        let protectedNote = protectionRoot.appendingPathComponent("scratchpad.md")
+        let protectedHistory = protectionRoot.appendingPathComponent("History")
+        let oldNote = String(repeating: "old ", count: 30)
+        let remoteNote = "Other writer's local text"
+        let localNote = "New unsaved text"
+        let invalidNote = Data([0xFF, 0xFE, 0x00, 0xD8])
+        do {
+            try protectionFM.createDirectory(at: protectionRoot, withIntermediateDirectories: true)
+            try Data([0x42]).write(to: protectedHistory)
+
+            func snapshotContents() -> [Data] {
+                let files = (try? protectionFM.contentsOfDirectory(at: protectedHistory, includingPropertiesForKeys: nil)) ?? []
+                return files.compactMap { try? Data(contentsOf: $0) }
+            }
+            func blockedSave(_ label: String, old: String, new: String, moved: Bool, disk: Data) {
+                let prepared = (try? disk.write(to: protectedNote)) != nil
+                var ranWrite = false
+                var sawProtectionError = false
+                do {
+                    try Snapshots.saveProtectingHistory(
+                        old: old, new: new, diskMovedOn: moved, at: protectedNote, in: protectedHistory
+                    ) {
+                        ranWrite = true
+                        try new.write(to: protectedNote, atomically: true, encoding: .utf8)
+                    }
+                } catch Snapshots.ProtectionError.historyUnavailable {
+                    sawProtectionError = true
+                } catch {}
+                check("protection: \(label) leaves note bytes untouched when History fails",
+                      prepared && sawProtectionError && !ranWrite &&
+                      (try? Data(contentsOf: protectedNote)) == disk)
+            }
+
+            blockedSave("other writer", old: "original", new: localNote, moved: true, disk: Data(remoteNote.utf8))
+            blockedSave("raw bytes", old: "original", new: localNote, moved: true, disk: invalidNote)
+            blockedSave("large shrink", old: oldNote, new: "", moved: false, disk: Data(oldNote.utf8))
+
+            // A simple edit needs no mandatory snapshot and is not
+            // blocked by an unusable History directory.
+            let normal = try Snapshots.saveProtectingHistory(
+                old: "original", new: localNote, diskMovedOn: false, at: protectedNote, in: protectedHistory
+            ) { try localNote.write(to: protectedNote, atomically: true, encoding: .utf8) }
+            check("protection: normal edits still save", !normal &&
+                  (try? Data(contentsOf: protectedNote)) == Data(localNote.utf8))
+
+            var refusedReload = false
+            do {
+                try Snapshots.preserveBeforeReload(text: oldNote, in: protectedHistory)
+            } catch { refusedReload = true }
+            check("protection: reload protection reports failed History", refusedReload)
+
+            try protectionFM.removeItem(at: protectedHistory)
+            try Data(remoteNote.utf8).write(to: protectedNote)
+            var bothPreservedBeforeWrite = false
+            let kept = try Snapshots.saveProtectingHistory(
+                old: oldNote, new: "", diskMovedOn: true, at: protectedNote, in: protectedHistory
+            ) {
+                let copies = snapshotContents()
+                bothPreservedBeforeWrite = copies.contains(Data(remoteNote.utf8))
+                    && copies.contains(Data(oldNote.utf8))
+                    && (try? Data(contentsOf: protectedNote)) == Data(remoteNote.utf8)
+                try "".write(to: protectedNote, atomically: true, encoding: .utf8)
+            }
+            check("protection: both writers' texts are in History before overwrite",
+                  kept && bothPreservedBeforeWrite &&
+                  (try? Data(contentsOf: protectedNote)) == Data())
+            try invalidNote.write(to: protectedNote)
+            let keptBytes = try Snapshots.saveProtectingHistory(
+                old: "", new: localNote, diskMovedOn: true, at: protectedNote, in: protectedHistory
+            ) { try localNote.write(to: protectedNote, atomically: true, encoding: .utf8) }
+            check("protection: non-UTF-8 note is backed up exactly", keptBytes && snapshotContents().contains(invalidNote))
+
+            // The actual write may still fail after a successful backup.
+            // It must not be reported as saved and the kept bytes remain.
+            enum SimulatedWriteError: Error { case cannotWrite }
+            try Data(remoteNote.utf8).write(to: protectedNote)
+            var actualWriteError = false
+            do {
+                try Snapshots.saveProtectingHistory(
+                    old: "original", new: localNote, diskMovedOn: true, at: protectedNote, in: protectedHistory
+                ) { throw SimulatedWriteError.cannotWrite }
+            } catch SimulatedWriteError.cannotWrite {
+                actualWriteError = true
+            } catch {}
+            check("protection: primary write failure stays a failure after safe backup",
+                  actualWriteError && snapshotContents().contains(Data(remoteNote.utf8)) &&
+                  (try? Data(contentsOf: protectedNote)) == Data(remoteNote.utf8))
+
+            let failedDraft = protectionRoot.appendingPathComponent("FailedSave-test.md")
+            let previousDraft = protectionRoot.appendingPathComponent("FailedSave-previous.md")
+            try "earlier session".write(to: previousDraft, atomically: true, encoding: .utf8)
+            try Snapshots.keepFailedDraft(text: "typed once", at: failedDraft)
+            try Snapshots.keepFailedDraft(text: "typed again", at: failedDraft)
+            check("protection: repeated failed saves retain one current local draft without replacing an earlier draft",
+                  (try? Data(contentsOf: failedDraft)) == Data("typed again".utf8) &&
+                  (try? Data(contentsOf: previousDraft)) == Data("earlier session".utf8))
+            var refusedDraft = false
+            do {
+                try Snapshots.keepFailedDraft(text: "can't persist", at: previousDraft.appendingPathComponent("blocked.md"))
+            } catch { refusedDraft = true }
+            check("protection: a failed draft write is reported rather than pretending it succeeded", refusedDraft)
+        } catch {
+            check("protection: fixture or expected successful save failed: \(error)", false)
+        }
+        try? protectionFM.removeItem(at: protectionRoot)
+
         // MARK: - Summary
 
         let total = passed + failures.count

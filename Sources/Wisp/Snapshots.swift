@@ -88,27 +88,82 @@ enum Snapshots {
     /// step away, rather than mid-keystroke.
     static func recordCheckpoint(text: String) {
         guard !text.isEmpty else { return }
-        queue.sync { writeIfNew(content: text, now: Date()) }
-    }
-
-    /// Big-shrink guard, called from the save path. If the text just
-    /// collapsed from substantial to a fraction, preserve the OLD
-    /// version immediately — before the save overwrites it — instead of
-    /// waiting for the next checkpoint.
-    static func recordOnSave(old: String, new: String) {
-        guard isDrasticShrink(old: old, new: new) else { return }
-        queue.sync { writeIfNew(content: old, now: Date()) }
-    }
-
-    /// Keep a file exactly as it is — for a note that can't be read as
-    /// text and is about to be written over.
-    static func recordFile(at url: URL) {
         queue.sync {
-            let fm = FileManager.default
-            try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
-            try? fm.copyItem(at: url, to: freeURL(at: Date()))
-            prune()
+            if let kept = try? writeIfNew(content: text, now: Date(), in: folder) {
+                prune(in: folder, keeping: [kept.lastPathComponent])
+            }
         }
+    }
+
+    /// A safety snapshot is not a best-effort checkpoint. When it
+    /// cannot be published, the replacement must not run.
+    enum ProtectionError: Error {
+        case historyUnavailable
+    }
+
+    /// Save after keeping any other writer's version and, for a large
+    /// shrink, the old local text. The destination is not written until
+    /// every required snapshot exists. The closure lets the self-tests
+    /// exercise the real guard with disposable note and History paths.
+    @discardableResult
+    static func saveProtectingHistory(
+        old: String, new: String, diskMovedOn: Bool, at url: URL,
+        in history: URL = Snapshots.folder, write: () throws -> Void
+    ) throws -> Bool {
+        try queue.sync {
+            var keptOther = false
+            var protectedNames: Set<String> = []
+            do {
+                if diskMovedOn {
+                    if let theirs = try? String(contentsOf: url, encoding: .utf8) {
+                        if theirs != old, theirs != new {
+                            let kept = try writeIfNew(content: theirs, now: Date(), in: history)
+                            protectedNames.insert(kept.lastPathComponent)
+                            keptOther = true
+                        }
+                    } else {
+                        // Another encoding or a file cut short mid-character:
+                        // keep the original bytes, not a lossy text conversion.
+                        try FileManager.default.createDirectory(at: history, withIntermediateDirectories: true)
+                        let kept = freeURL(at: Date(), in: history)
+                        try FileManager.default.copyItem(at: url, to: kept)
+                        protectedNames.insert(kept.lastPathComponent)
+                        keptOther = true
+                    }
+                }
+                if isDrasticShrink(old: old, new: new) {
+                    let kept = try writeIfNew(content: old, now: Date(), in: history)
+                    protectedNames.insert(kept.lastPathComponent)
+                }
+            } catch {
+                throw ProtectionError.historyUnavailable
+            }
+            try write()
+            // A clock correction must not make the very snapshots we
+            // just relied on become immediate pruning candidates.
+            if !protectedNames.isEmpty { prune(in: history, keeping: protectedNames) }
+            return keptOther
+        }
+    }
+
+    /// Before replacing what is on screen with a synced version, the
+    /// old text needs the same mandatory protection as a destructive save.
+    static func preserveBeforeReload(text: String, in history: URL = Snapshots.folder) throws {
+        guard !text.isEmpty else { return }
+        try queue.sync {
+            let kept = try writeIfNew(content: text, now: Date(), in: history)
+            prune(in: history, keeping: [kept.lastPathComponent])
+        }
+    }
+
+    /// A failed save may coincide with a failed History directory.
+    /// Keep at most one independent, local draft per editing session,
+    /// outside History and outside the sync folder. Never merge it into
+    /// scratchpad.md automatically: it is the whole unsaved note, not
+    /// the suffix stored in Unsaved.md during an unreadable launch.
+    static func keepFailedDraft(text: String, at url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: url, atomically: true, encoding: .utf8)
     }
 
     static func revealInFinder() {
@@ -120,25 +175,25 @@ enum Snapshots {
     // MARK: - Internals
 
     /// Must be called on `queue`.
-    private static func writeIfNew(content: String, now: Date) {
-        guard !content.isEmpty else { return }
+    private static func writeIfNew(content: String, now: Date, in folder: URL) throws -> URL {
         let fm = FileManager.default
-        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
 
         // Dedupe: never write a copy identical to the most recent one.
-        if let recent = mostRecentSnapshot(),
+        if let recent = mostRecentSnapshot(in: folder),
            let recentContent = try? String(contentsOf: recent, encoding: .utf8),
            recentContent == content {
-            return
+            return recent
         }
 
-        try? content.write(to: freeURL(at: now), atomically: true, encoding: .utf8)
-        prune()
+        let destination = freeURL(at: now, in: folder)
+        try content.write(to: destination, atomically: true, encoding: .utf8)
+        return destination
     }
 
     /// A destination that doesn't exist yet. Milliseconds make a clash
     /// unlikely; the counter makes it impossible.
-    private static func freeURL(at now: Date) -> URL {
+    private static func freeURL(at now: Date, in folder: URL) -> URL {
         let base = filename(at: now)
         var candidate = folder.appendingPathComponent(base)
         var n = 1
@@ -150,7 +205,7 @@ enum Snapshots {
         return candidate
     }
 
-    private static func mostRecentSnapshot() -> URL? {
+    private static func mostRecentSnapshot(in folder: URL) -> URL? {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         guard let latest = names
             .filter({ $0.hasPrefix(prefix) && $0.hasSuffix(suffix) })
@@ -160,10 +215,10 @@ enum Snapshots {
         return folder.appendingPathComponent(latest)
     }
 
-    private static func prune() {
+    private static func prune(in folder: URL, keeping: Set<String>) {
         let fm = FileManager.default
         let names = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
-        for name in filesToPrune(names, keep: keep, daily: keepDaily) {
+        for name in filesToPrune(names, keep: keep, daily: keepDaily) where !keeping.contains(name) {
             try? fm.removeItem(at: folder.appendingPathComponent(name))
         }
     }
