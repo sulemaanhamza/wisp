@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import Darwin
 
 /// "Drop the thought and move on." Files the current note into an
 /// `Inbox/` folder under a timestamped name and leaves the scratchpad
@@ -35,19 +36,47 @@ enum Inbox {
     /// Write `text` to a new file in the Inbox. Returns where it went.
     @discardableResult
     static func archive(text: String, at date: Date = Date()) throws -> URL {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try archive(text: text, at: date, in: folder)
+    }
+
+    static func archive(text: String, at date: Date, in folder: URL) throws -> URL {
+        let fm = FileManager.default
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        // Stage a complete file in the same filesystem as its destination.
+        // A private, exclusively created directory keeps incomplete writes
+        // out of the visible archive namespace (and cleanup ours alone).
+        let staging = folder.appendingPathComponent(".wisp-inbox-\(UUID().uuidString)")
+        if mkdir(staging.path, 0o700) != 0 {
+            let code = errno
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(code), userInfo: [NSFilePathErrorKey: staging.path])
+        }
+        defer { try? fm.removeItem(at: staging) }
+        let temporary = staging.appendingPathComponent("note.tmp")
+        try text.write(to: temporary, atomically: false, encoding: .utf8)
+
         let base = filename(at: date)
-        var url = folder.appendingPathComponent(base)
-        var n = 1
-        // Two thoughts filed in the same second are rare but shouldn't
-        // silently overwrite each other.
-        while FileManager.default.fileExists(atPath: url.path) {
-            let stem = String(base.dropLast(suffix.count))
-            url = folder.appendingPathComponent("\(stem)-\(n)\(suffix)")
+        let stem = String(base.dropLast(suffix.count))
+        var n = 0
+        // A check followed by an atomic *replacing* write is still a race.
+        // Let the filesystem reserve the name and publish the complete file
+        // in one operation. Retry only a collision, including one created by
+        // another process. A volume without exclusive renames must fail
+        // rather than fall back to overwriting someone else's note.
+        while true {
+            let name = n == 0 ? base : "\(stem)-\(n)\(suffix)"
+            let destination = folder.appendingPathComponent(name)
+            if renamex_np(temporary.path, destination.path, UInt32(RENAME_EXCL)) == 0 {
+                return destination
+            }
+            let code = errno
+            // An occupied directory may be reported by the volume as a type
+            // mismatch instead of EEXIST. Neither case has changed the files.
+            guard code == EEXIST || code == EISDIR || code == ENOTEMPTY else {
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(code), userInfo: [NSFilePathErrorKey: destination.path])
+            }
             n += 1
         }
-        try text.write(to: url, atomically: true, encoding: .utf8)
-        return url
     }
 
     static func revealInFinder() {
